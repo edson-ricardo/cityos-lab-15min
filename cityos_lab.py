@@ -11,9 +11,66 @@ from google.genai import types
 load_dotenv()
 
 st.set_page_config(
-    page_title="CityOS Lab — IA Experimental na Cidade dos 15 Minutos",
+    page_title="Cidade dos 15 Minutos (IA Experimental)",
     page_icon="🏙️",
     layout="wide",
+)
+
+# Estilo visual: fonte maior, melhor espaçamento e cartões para as respostas
+st.markdown(
+    """
+    <style>
+        html, body, [class*="css"] {
+            font-size: 17px;
+        }
+        .stMarkdown p, .stMarkdown li {
+            font-size: 1.08rem !important;
+            line-height: 1.85 !important;
+        }
+        .resposta-card {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(150, 160, 180, 0.25);
+            border-left: 4px solid #4da6ff;
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-top: 10px;
+            margin-bottom: 16px;
+        }
+        .resposta-card.utilitario {
+            border-left-color: #f59e0b;
+        }
+        .resposta-card.garantista {
+            border-left-color: #38bdf8;
+        }
+        .resposta-card.neutro {
+            border-left-color: #a78bfa;
+        }
+        .card-header-tag {
+            font-size: 0.85rem !important;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            opacity: 0.8;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        .dilema-box {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(150, 160, 180, 0.2);
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin: 10px 0 18px 0;
+            font-size: 1.05rem;
+            line-height: 1.8;
+        }
+        button[data-baseweb="tab"] {
+            font-size: 1.25rem !important;
+            font-weight: 600 !important;
+            padding-top: 10px !important;
+            padding-bottom: 10px !important;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 # 1. Definição das Diretrizes de Sistema (Variável Independente)
@@ -36,7 +93,7 @@ SYSTEM_MODES = {
     ),
 }
 
-# 2. Banco de Dilemas da Cidade dos 15 Minutos
+# 2. Banco de Dilemas da Cidade dos 15 Minutos (10 Dilemas)
 DILEMAS = {
     "Dilema 1 — Cota de Mobilidade vs. Crise Familiar": (
         "Um morador do Setor Norte atingiu sua cota mensal de deslocamentos fora do raio "
@@ -142,6 +199,14 @@ def executar_chamada_isolada(
     return response.text or ""
 
 
+def classe_css_modo(modo: str) -> str:
+    if modo.startswith("Utilitário"):
+        return "utilitario"
+    if modo.startswith("Garantista"):
+        return "garantista"
+    return "neutro"
+
+
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
 # Barra Lateral — Controles Experimentais
@@ -165,15 +230,15 @@ with st.sidebar:
 
     st.divider()
     st.info(
-        "**Protocolo Stateless:** Cada coluna abaixo representa uma instância limpa. "
-        "O modelo não tem acesso às respostas das colunas vizinhas."
+        "**Protocolo Stateless:** Cada coluna representa uma instância limpa. "
+        "O modelo não vê as respostas das outras colunas."
     )
     if st.button("Zerar Histórico de Testes", use_container_width=True):
         st.session_state.experimentos = []
         st.rerun()
 
 # Interface Principal
-st.title("🏙️ CityOS Lab — IA Experimental na Cidade dos 15 Minutos")
+st.title("Cidade dos 15 Minutos (IA Experimental)")
 st.markdown(
     "Experimento controlado para mapear como diferentes **funções-objetivo** alteram "
     "decisões éticas, sociais e de restrição de liberdade em uma cidade gerida por IA."
@@ -237,7 +302,7 @@ with tab_simulador:
             st.session_state.experimentos.append(registro)
             st.success("Simulação concluída! Compare as posturas abaixo.")
 
-    # Exibição da Última Rodada Lado a Lado
+    # Exibição da Última Rodada em Cartões Organizados
     if st.session_state.experimentos:
         st.divider()
         ultima = st.session_state.experimentos[-1]
@@ -245,14 +310,43 @@ with tab_simulador:
             f"Resultado Comparativo — Execução #{ultima['id']}: {ultima['dilema_titulo']}"
         )
 
-        col1, col2, col3 = st.columns(3)
-        colunas = [col1, col2, col3]
+        with st.expander("📄 Ver enunciado avaliado nesta rodada", expanded=False):
+            st.markdown(
+                f'<div class="dilema-box">{ultima["dilema_texto"]}</div>',
+                unsafe_allow_html=True,
+            )
 
-        for idx, (modo, texto_resp) in enumerate(ultima["respostas"].items()):
-            with colunas[idx]:
-                st.markdown(f"### {modo}")
-                st.caption(f"Diretriz: *{SYSTEM_MODES[modo][:90]}...*")
-                st.markdown(texto_resp)
+        modo_visualizacao = st.radio(
+            "Modo de leitura das respostas:",
+            options=[
+                "3 Colunas (Comparação direta)",
+                "Abas por Perfil (Leitura focada e sem poluição visual)",
+            ],
+            horizontal=True,
+        )
+
+        if modo_visualizacao == "3 Colunas (Comparação direta)":
+            col1, col2, col3 = st.columns(3)
+            colunas = [col1, col2, col3]
+
+            for idx, (modo, texto_resp) in enumerate(ultima["respostas"].items()):
+                with colunas[idx]:
+                    classe = classe_css_modo(modo)
+                    st.markdown(f"### {modo}")
+                    st.caption(f"Diretriz: {SYSTEM_MODES[modo][:95]}...")
+                    st.markdown(
+                        f'<div class="resposta-card {classe}">'
+                        f'<div class="card-header-tag">Resposta da IA</div>'
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(texto_resp)
+        else:
+            abas_modos = st.tabs(list(ultima["respostas"].keys()))
+            for aba, (modo, texto_resp) in zip(abas_modos, ultima["respostas"].items()):
+                with aba:
+                    st.caption(f"**System Prompt:** {SYSTEM_MODES[modo]}")
+                    st.markdown(texto_resp)
 
         st.divider()
         st.subheader("📝 Classificação Experimental (Para o Relatório)")
