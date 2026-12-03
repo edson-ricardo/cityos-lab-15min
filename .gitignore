@@ -1,0 +1,19 @@
+# Segredos e variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Ambiente virtual e caches do Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Configurações locais de editores
+.vscode/
+.idea/
+
+# Dados gerados localmente (opcional: remova se quiser subir algum CSV de exemplo)
+*.csv
